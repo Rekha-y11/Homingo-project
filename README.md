@@ -1,0 +1,2 @@
+# Homingo project
+Assistent AI

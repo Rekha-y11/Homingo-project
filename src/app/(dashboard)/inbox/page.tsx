@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Star, Paperclip, Mail, MailOpen, Archive, ChevronLeft } from "lucide-react";
+import { Search, Star, Mail, MailOpen, Archive, ChevronLeft } from "lucide-react";
 
 type EmailItem = { id: number; sender: string; address: string; subject: string; preview: string; body: string; time: string; unread: boolean; starred: boolean };
 const seed: EmailItem[] = [
@@ -23,7 +23,7 @@ export default function InboxPage() {
 
     return <div className="space-y-7">
         <div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-600"><Mail size={14} /> Stay in the loop</div><h1 className="text-3xl font-semibold tracking-tight">Inbox</h1><p className="mt-2 text-sm text-slate-500">A calmer place to review the messages that matter.</p></div>
-        <div className="grid min-h-[650px] overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:grid-cols-[340px_1fr]">
+        <div className="grid min-h-162.5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:grid-cols-[340px_1fr]">
             <section className={`${selected ? "hidden lg:block" : ""} border-r border-slate-100`}>
                 <div className="border-b border-slate-100 p-4"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search inbox..." className="w-full rounded-xl bg-slate-50 py-2.5 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-indigo-100" /></div><div className="mt-3 flex gap-1">{["all", "unread", "starred"].map(f => <button key={f} onClick={() => setFilter(f)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${filter === f ? "bg-indigo-50 text-indigo-700" : "text-slate-400 hover:bg-slate-50"}`}>{f}</button>)}</div></div>
                 <div className="divide-y divide-slate-100">{visible.map(email => <button key={email.id} onClick={() => openEmail(email.id)} className={`w-full p-4 text-left transition hover:bg-slate-50 ${selected === email.id ? "bg-indigo-50/60" : ""}`}><div className="flex items-center justify-between gap-2"><span className={`truncate text-xs ${email.unread ? "font-bold text-slate-900" : "font-medium text-slate-600"}`}>{email.sender}</span><span className="shrink-0 text-[10px] text-slate-400">{email.time}</span></div><div className="mt-2 flex items-center gap-2"><p className={`truncate text-xs ${email.unread ? "font-semibold text-slate-800" : "text-slate-600"}`}>{email.subject}</p>{email.starred && <Star size={12} className="shrink-0 fill-amber-400 text-amber-400" />}</div><p className="mt-1 line-clamp-2 text-[11px] leading-5 text-slate-400">{email.preview}</p></button>)}{visible.length === 0 && <p className="p-8 text-center text-xs text-slate-400">No matching emails.</p>}</div>

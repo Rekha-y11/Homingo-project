@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import DashboardShell from "@/components/dashboard/dashboard-shell";
 
 export default async function DashboardLayout({
     children,
@@ -14,9 +15,12 @@ export default async function DashboardLayout({
         redirect("/login");
     }
 
+    const email =
+        typeof data.claims.email === "string" ? data.claims.email : "";
+
     return (
-        <div>
+        <DashboardShell email={email}>
             {children}
-        </div>
+        </DashboardShell>
     );
 }

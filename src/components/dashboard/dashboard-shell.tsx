@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  Activity, Bell, Bot, CalendarDays, CheckCheck, ChevronDown,
+  Activity, Bell, Bot, CalendarDays, ChevronDown,
   CircleHelp, Inbox, LayoutDashboard, ListTodo, LogOut, Menu,
   Settings, ShieldCheck, Sparkles, X
 } from "lucide-react";
@@ -84,9 +84,6 @@ export default function DashboardShell({
               >
                 <Icon size={17} />
                 <span>{item.label}</span>
-                {item.label === "Approvals" && (
-                  <span className="ml-auto rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">3</span>
-                )}
               </Link>
             );
           })}

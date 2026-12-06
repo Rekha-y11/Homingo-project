@@ -14,14 +14,15 @@ export async function GET() {
 
     const { data, error } = await auth.supabase
         .from("approvals")
-        .select("*")
+        .select("id, user_id, task_id, action_type, action_payload, status, approved_at, expires_at, created_at")
         .eq("user_id", auth.user.id)
-        .eq("status", "pending")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(100);
 
     if (error) {
+        console.error("Failed to load approvals:", error.message);
         return NextResponse.json(
-            { error: error.message },
+            { error: "Unable to load approvals" },
             { status: 500 }
         );
     }

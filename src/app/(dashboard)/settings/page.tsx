@@ -14,15 +14,31 @@ import {
 } from "lucide-react";
 
 type ConnectedAccount = { provider: string; email: string };
+type NotificationPreferences = {
+    approvals: boolean;
+    reminders: boolean;
+    digest: boolean;
+};
 
 export default function SettingsPage() {
-    const [name, setName] = useState("RUUP User");
+    const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [saved, setSaved] = useState(false);
-    const [notifications, setNotifications] = useState({
-        approvals: true,
-        reminders: true,
-        digest: false,
+    const [savingProfile, setSavingProfile] = useState(false);
+    const [profileError, setProfileError] = useState("");
+    const [notifications, setNotifications] = useState<NotificationPreferences>(() => {
+        if (typeof window === "undefined") {
+            return { approvals: true, reminders: true, digest: false };
+        }
+        try {
+            const stored = window.localStorage.getItem("ruup-notifications");
+            return stored
+                ? { approvals: true, reminders: true, digest: false, ...JSON.parse(stored) }
+                : { approvals: true, reminders: true, digest: false };
+        } catch {
+            window.localStorage.removeItem("ruup-notifications");
+            return { approvals: true, reminders: true, digest: false };
+        }
     });
     const [googleAccount, setGoogleAccount] = useState<ConnectedAccount | null>(null);
     const [loadingGoogle, setLoadingGoogle] = useState(true);
@@ -62,10 +78,51 @@ export default function SettingsPage() {
         void loadConnectedAccount();
     }, []);
 
-    function saveProfile(event: React.FormEvent) {
+    useEffect(() => {
+        async function loadProfile() {
+            try {
+                const response = await fetch("/api/profile");
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || "Unable to load profile.");
+                setName(result.profile.name);
+                setEmail(result.profile.email);
+            } catch (error) {
+                setProfileError(error instanceof Error ? error.message : "Unable to load profile.");
+            }
+        }
+
+        void loadProfile();
+    }, []);
+
+    async function saveProfile(event: React.FormEvent) {
         event.preventDefault();
-        setSaved(true);
-        window.setTimeout(() => setSaved(false), 2500);
+        setSavingProfile(true);
+        setProfileError("");
+
+        try {
+            const response = await fetch("/api/profile", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Unable to save profile.");
+            setName(result.profile.name);
+            setSaved(true);
+            window.setTimeout(() => setSaved(false), 2500);
+        } catch (error) {
+            setProfileError(error instanceof Error ? error.message : "Unable to save profile.");
+        } finally {
+            setSavingProfile(false);
+        }
+    }
+
+    function updateNotification(key: keyof typeof notifications, checked: boolean) {
+        setNotifications(old => {
+            const next = { ...old, [key]: checked };
+            window.localStorage.setItem("ruup-notifications", JSON.stringify(next));
+            return next;
+        });
     }
 
     async function disconnectGoogle() {
@@ -149,20 +206,20 @@ export default function SettingsPage() {
                                     <input
                                         type="email"
                                         value={email}
-                                        onChange={event => setEmail(event.target.value)}
-                                        placeholder="Your account email"
-                                        className="w-full rounded-xl border border-slate-200 py-3 pl-9 pr-3 text-sm outline-none focus:border-indigo-300"
+                                        readOnly
+                                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-3 text-sm text-slate-500 outline-none"
                                     />
                                 </div>
                             </label>
-                            <button className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700">
-                                <Save size={14} /> Save changes
+                            <button disabled={savingProfile} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                                <Save size={14} /> {savingProfile ? "Saving..." : "Save changes"}
                             </button>
                             {saved && (
                                 <span className="ml-3 text-xs font-medium text-emerald-600">
-                                    Demo changes saved locally.
+                                    Profile changes saved.
                                 </span>
                             )}
+                            {profileError && <p role="alert" className="text-xs text-rose-600">{profileError}</p>}
                         </form>
                     </section>
 
@@ -254,12 +311,7 @@ export default function SettingsPage() {
                                     <input
                                         type="checkbox"
                                         checked={notifications[item.key as keyof typeof notifications]}
-                                        onChange={event =>
-                                            setNotifications(old => ({
-                                                ...old,
-                                                [item.key]: event.target.checked,
-                                            }))
-                                        }
+                                        onChange={event => updateNotification(item.key as keyof typeof notifications, event.target.checked)}
                                         className="h-4 w-4 accent-indigo-600"
                                     />
                                 </label>
@@ -288,9 +340,6 @@ export default function SettingsPage() {
                     </section>
                 </div>
             </div>
-            <p className="text-xs text-slate-400">
-                Profile and notification preferences are not persisted yet.
-            </p>
         </div>
     );
 }

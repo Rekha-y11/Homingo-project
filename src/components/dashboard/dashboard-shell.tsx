@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   Activity, Bell, Bot, CalendarDays, ChevronDown,
-  CircleHelp, Inbox, LayoutDashboard, ListTodo, LogOut, Menu,
+  Inbox, LayoutDashboard, ListTodo, LogOut, Menu,
   Settings, ShieldCheck, Sparkles, X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -102,9 +102,6 @@ export default function DashboardShell({
         <Link href="/settings" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-slate-400 hover:bg-white/[0.06] hover:text-white">
           <Settings size={17} /> Settings
         </Link>
-        <button className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-slate-400 hover:bg-white/[0.06] hover:text-white">
-          <CircleHelp size={17} /> Help & support
-        </button>
       </div>
     </div>
   );

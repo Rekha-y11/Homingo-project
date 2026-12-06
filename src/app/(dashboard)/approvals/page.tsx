@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
     AlertCircle,
     CalendarDays,
@@ -180,6 +181,7 @@ export default function ApprovalsPage() {
                         ? {
                               ...item,
                               status: decision,
+                              task_id: result.approval?.task_id ?? item.task_id,
                               approved_at:
                                   decision === "approved"
                                       ? result.approval?.approved_at ?? new Date().toISOString()
@@ -208,7 +210,7 @@ export default function ApprovalsPage() {
                     </div>
                     <h1 className="text-3xl font-semibold tracking-tight">Approvals</h1>
                     <p className="mt-2 text-sm text-slate-500">
-                        Review each saved action request and record your decision.
+                        Review action requests. Approving a task request creates the task.
                     </p>
                 </div>
                 <div className="flex gap-3">
@@ -327,9 +329,18 @@ export default function ApprovalsPage() {
                                             Action details
                                         </p>
                                         {approval.task_id && (
-                                            <span className="text-[11px] text-slate-400">
-                                                Related task: {approval.task_id}
-                                            </span>
+                                            approval.action_type === "create_task" ? (
+                                                <Link
+                                                    href="/tasks"
+                                                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
+                                                >
+                                                    Open created task
+                                                </Link>
+                                            ) : (
+                                                <span className="text-[11px] text-slate-400">
+                                                    Related task: {approval.task_id}
+                                                </span>
+                                            )
                                         )}
                                     </div>
 
@@ -428,7 +439,7 @@ export default function ApprovalsPage() {
             </div>
 
             <p className="text-xs leading-5 text-slate-400">
-                Decisions are recorded in the approvals table. Approving a request does not execute its external action.
+                Approving a create-task request creates its task. Other action types only record the decision until their execution is implemented.
             </p>
         </div>
     );

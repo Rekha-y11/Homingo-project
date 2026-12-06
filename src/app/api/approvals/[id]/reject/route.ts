@@ -27,7 +27,7 @@ export async function POST(
         .eq("id", id)
         .eq("user_id", auth.user.id)
         .eq("status", "pending")
-        .gt("expires_at", new Date().toISOString())
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .select("id")
         .maybeSingle();
 

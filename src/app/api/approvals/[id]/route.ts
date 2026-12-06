@@ -1,193 +1,65 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthenticatedUser } from "@/lib/auth";
 
 type RouteContext = {
     params: Promise<{ id: string }>;
 };
 
-// GET: Fetch a single approval
-export async function GET(
-    request: Request,
-    { params }: RouteContext
-) {
-    try {
-        const { id } = await params;
-
-        const supabase = await createClient();
-
-        // 1. Verify logged-in user
-        const {
-            data: { user },
-            error: authError,
-        } = await supabase.auth.getUser();
-
-        if (authError || !user) {
-            return NextResponse.json(
-                { error: "Unauthorized. Please login first." },
-                { status: 401 }
-            );
-        }
-
-        // 2. Fetch approval
-        const { data: approval, error } = await supabase
-            .from("approvals")
-            .select("*")
-            .eq("id", id)
-            .maybeSingle();
-
-        if (error) {
-            return NextResponse.json(
-                { error: error.message },
-                { status: 500 }
-            );
-        }
-
-        if (!approval) {
-            return NextResponse.json(
-                { error: "Approval not found." },
-                { status: 404 }
-            );
-        }
-
-        // 3. Verify task ownership
-        const { data: task, error: taskError } = await supabase
-            .from("tasks")
-            .select("id")
-            .eq("id", approval.tasks_id)
-            .eq("user_id", user.id)
-            .maybeSingle();
-
-        if (taskError) {
-            return NextResponse.json(
-                { error: taskError.message },
-                { status: 500 }
-            );
-        }
-
-        if (!task) {
-            return NextResponse.json(
-                { error: "Approval not found." },
-                { status: 404 }
-            );
-        }
-
-        // 4. Return approval
-        return NextResponse.json({
-            success: true,
-            approval,
-        });
-
-    } catch (error) {
-        console.error("GET approval error:", error);
-
-        return NextResponse.json(
-            { error: "Internal server error." },
-            { status: 500 }
-        );
+export async function GET(_request: Request, { params }: RouteContext) {
+    const auth = await getAuthenticatedUser();
+    if (!auth) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const { id } = await params;
+    const { data, error } = await auth.supabase
+        .from("approvals")
+        .select("id, user_id, task_id, action_type, action_payload, status, approved_at, expires_at, created_at")
+        .eq("id", id)
+        .eq("user_id", auth.user.id)
+        .maybeSingle();
+
+    if (error) {
+        console.error("Failed to load approval:", error.message);
+        return NextResponse.json({ error: "Unable to load approval" }, { status: 500 });
+    }
+
+    if (!data) {
+        return NextResponse.json({ error: "Approval not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, approval: data });
 }
 
-// PATCH: Reject a pending approval
-export async function PATCH(
-    request: Request,
-    { params }: RouteContext
-) {
-    try {
-        const { id } = await params;
+export async function PATCH(_request: Request, { params }: RouteContext) {
+    const auth = await getAuthenticatedUser();
+    if (!auth) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-        const supabase = await createClient();
+    const { id } = await params;
+    const now = new Date().toISOString();
+    const { data, error } = await auth.supabase
+        .from("approvals")
+        .update({ status: "rejected" })
+        .eq("id", id)
+        .eq("user_id", auth.user.id)
+        .eq("status", "pending")
+        .or(`expires_at.is.null,expires_at.gt.${now}`)
+        .select("id, task_id, action_type, action_payload, status, approved_at, expires_at")
+        .maybeSingle();
 
-        const {
-            data: { user },
-            error: authError,
-        } = await supabase.auth.getUser();
+    if (error) {
+        console.error("Failed to reject action:", error.message);
+        return NextResponse.json({ error: "Unable to reject action" }, { status: 500 });
+    }
 
-        if (authError || !user) {
-            return NextResponse.json(
-                { error: "Unauthorized." },
-                { status: 401 }
-            );
-        }
-
-        // Find approval
-        const { data: approval, error } = await supabase
-            .from("approvals")
-            .select("id, tasks_id, status")
-            .eq("id", id)
-            .maybeSingle();
-
-        if (error) {
-            return NextResponse.json(
-                { error: error.message },
-                { status: 500 }
-            );
-        }
-
-        if (!approval) {
-            return NextResponse.json(
-                { error: "Approval not found." },
-                { status: 404 }
-            );
-        }
-
-        // Verify ownership
-        const { data: task } = await supabase
-            .from("tasks")
-            .select("id")
-            .eq("id", approval.tasks_id)
-            .eq("user_id", user.id)
-            .maybeSingle();
-
-        if (!task) {
-            return NextResponse.json(
-                { error: "Approval not found." },
-                { status: 404 }
-            );
-        }
-
-        if (approval.status !== "pending") {
-            return NextResponse.json(
-                { error: "This approval has already been reviewed." },
-                { status: 409 }
-            );
-        }
-
-        // Update status
-        const { data: updatedApproval, error: updateError } =
-            await supabase
-                .from("approvals")
-                .update({ status: "rejected" })
-                .eq("id", id)
-                .eq("status", "pending")
-                .select()
-                .maybeSingle();
-
-        if (updateError) {
-            return NextResponse.json(
-                { error: updateError.message },
-                { status: 500 }
-            );
-        }
-
-        if (!updatedApproval) {
-            return NextResponse.json(
-                { error: "Approval was already processed." },
-                { status: 409 }
-            );
-        }
-
-        return NextResponse.json({
-            success: true,
-            message: "Approval rejected successfully.",
-            approval: updatedApproval,
-        });
-
-    } catch (error) {
-        console.error("PATCH approval error:", error);
-
+    if (!data) {
         return NextResponse.json(
-            { error: "Internal server error." },
-            { status: 500 }
+            { error: "Approval not found, expired, or already processed" },
+            { status: 409 }
         );
     }
+
+    return NextResponse.json({ success: true, approval: data });
 }

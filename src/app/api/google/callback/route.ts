@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { oauth2Client, SCOPES } from "@/lib/google";
+import { google } from "googleapis";
+import { createOAuth2Client, SCOPES } from "@/lib/google";
 import { createClient } from "@/lib/supabase/server";
 import { encryptToken } from "@/lib/token-encryption";
 
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
 
     const code = searchParams.get("code");
     const state = searchParams.get("state");
+    const oauthError = searchParams.get("error");
 
     const savedState = cookieStore.get(
         "google_oauth_state"
@@ -38,6 +40,12 @@ export async function GET(request: NextRequest) {
 
     cookieStore.delete("google_oauth_state");
 
+    if (oauthError) {
+        return NextResponse.redirect(
+            new URL("/settings?google=cancelled", request.url)
+        );
+    }
+
     if (!code) {
         return NextResponse.json(
             { error: "Authorization code missing" },
@@ -46,6 +54,8 @@ export async function GET(request: NextRequest) {
     }
 
     try {
+        const oauth2Client = createOAuth2Client();
+
         // Exchange authorization code
         const { tokens } = await oauth2Client.getToken(code);
 
@@ -59,9 +69,7 @@ export async function GET(request: NextRequest) {
         // Get Google account information
         oauth2Client.setCredentials(tokens);
 
-        const oauth2 = await import("googleapis").then(
-            ({ google }) => google.oauth2("v2")
-        );
+        const oauth2 = google.oauth2("v2");
 
         const { data: googleUser } = await oauth2.userinfo.get({
             auth: oauth2Client,
@@ -74,28 +82,46 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        const connectedAccount: Record<string, unknown> = {
-            user_id: user.id,
-            provider: "google",
-            email: googleUser.email,
-            scopes: SCOPES,
-            access_token: encryptToken(tokens.access_token),
-            expires_at: tokens.expiry_date
-                ? new Date(tokens.expiry_date).toISOString()
-                : null,
-        };
+        const { data: existingAccount, error: existingAccountError } =
+            await supabase
+                .from("connected_accounts")
+                .select("id, encrypted_refresh_token")
+                .eq("user_id", user.id)
+                .eq("provider", "google")
+                .maybeSingle();
 
-        if (tokens.refresh_token) {
-            connectedAccount.refresh_token = encryptToken(
-                tokens.refresh_token
+        if (existingAccountError) {
+            console.error("Failed to load existing Google account");
+            return NextResponse.json(
+                { error: "Failed to save connected Google account" },
+                { status: 500 }
             );
         }
 
-        const { error } = await supabase
-            .from("connected_accounts")
-            .upsert(connectedAccount, {
-                onConflict: "user_id,provider",
-            });
+        const encryptedRefreshToken = tokens.refresh_token
+            ? encryptToken(tokens.refresh_token)
+            : existingAccount?.encrypted_refresh_token;
+
+        if (!encryptedRefreshToken) {
+            return NextResponse.redirect(
+                new URL("/settings?google=missing_refresh_token", request.url)
+            );
+        }
+
+        const connectedAccount = {
+            user_id: user.id,
+            provider: "google",
+            email: googleUser.email,
+            scopes: tokens.scope?.split(" ") ?? SCOPES,
+            encrypted_refresh_token: encryptedRefreshToken,
+        };
+        const { error } = existingAccount
+            ? await supabase
+                  .from("connected_accounts")
+                  .update(connectedAccount)
+                  .eq("id", existingAccount.id)
+                  .eq("user_id", user.id)
+            : await supabase.from("connected_accounts").insert(connectedAccount);
 
         if (error) {
             console.error("Failed to save Google connected account:", error);
@@ -113,6 +139,6 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.redirect(
-        new URL("/inbox?gmail=connected", request.url)
+        new URL("/settings?google=connected", request.url)
     );
 }

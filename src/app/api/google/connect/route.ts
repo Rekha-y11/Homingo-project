@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
-import { oauth2Client, SCOPES } from "@/lib/google";
+import { createOAuth2Client, SCOPES } from "@/lib/google";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -32,7 +32,7 @@ export async function GET() {
         path: "/",
     });
 
-    const authUrl = oauth2Client.generateAuthUrl({
+    const authUrl = createOAuth2Client().generateAuthUrl({
         access_type: "offline",
         prompt: "consent",
         scope: SCOPES,

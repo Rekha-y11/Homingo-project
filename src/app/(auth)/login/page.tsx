@@ -33,6 +33,16 @@ export default function LoginPage() {
         router.replace("/dashboard");
         router.refresh();
     }
+    const handleGoogleLogin = async () => {
+        const supabase = createClient();
+
+        await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+                redirectTo: `${window.location.origin}/auth/callback`,
+            },
+        });
+    };
 
     return (
         <main className="grid min-h-screen bg-slate-50 lg:grid-cols-[1.08fr_0.92fr]">
@@ -104,6 +114,7 @@ export default function LoginPage() {
                             />
                         </label>
 
+
                         {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>}
 
                         <button
@@ -115,6 +126,10 @@ export default function LoginPage() {
                             {!loading && <ArrowRight size={17} className="transition group-hover:translate-x-0.5" />}
                         </button>
                     </form>
+
+                    <button className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 mt-3 font-semibold text-black shadow-lg shadow-indigo-600/20 transition hover:bg-green-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-60" onClick={handleGoogleLogin}>
+                        Continue with Google
+                    </button>
 
                     <p className="mt-6 text-center text-sm text-slate-500">
                         New to RUUP?{" "}
